@@ -97,7 +97,35 @@ public class ResetLinkAssignmentForgotPassword extends AssignmentEndpoint {
     this.restTemplate.postForEntity(webWolfMailURL, mail, Object.class);
   }
 
+  private boolean isAllowedHost(String host) {
+    if (host == null || webWolfHost == null) return false;
+    try {
+      java.net.URI uri = new java.net.URI("http://" + host);
+      String parsedHost = uri.getHost();
+      if (parsedHost == null || uri.getRawUserInfo() != null || uri.getRawPath() != null && !uri.getRawPath().isEmpty()) {
+        return false;
+      }
+      parsedHost = parsedHost.toLowerCase(java.util.Locale.ROOT);
+      int port = uri.getPort();
+      java.util.Set<String> allowedHosts = new java.util.HashSet<>();
+      String configuredHost = webWolfHost.toLowerCase(java.util.Locale.ROOT);
+      allowedHosts.add(configuredHost);
+      if (webWolfPort != null) {
+        allowedHosts.add(configuredHost + ":" + webWolfPort);
+      }
+      if (port == -1 || port == 80) {
+        return allowedHosts.contains(parsedHost);
+      }
+      return allowedHosts.contains(parsedHost + ":" + port);
+    } catch (java.net.URISyntaxException e) {
+      return false;
+    }
+  }
+
   private void fakeClickingLinkEmail(String host, String resetLink) {
+    if (!isAllowedHost(host)) {
+      return;
+    }
     try {
       HttpHeaders httpHeaders = new HttpHeaders();
       HttpEntity httpEntity = new HttpEntity(httpHeaders);
